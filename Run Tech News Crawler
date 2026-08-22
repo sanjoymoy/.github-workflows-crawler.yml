@@ -1,0 +1,42 @@
+name: Run Tech News Crawler
+
+on:
+  schedule:
+    # প্রতি ৩০ মিনিট পর পর নিজে নিজে রান হবে
+    - cron: '*/30 * * * *'
+  workflow_dispatch: # টেস্ট করার জন্য যেকোনো সময় ম্যানুয়ালি রান করার অপশন
+
+permissions:
+  contents: write
+
+jobs:
+  run-crawler:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt
+
+      - name: Run Crawler Script
+        env:
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          python -c "import bot; bot.init_db(); bot.crawl_and_post()"
+
+      - name: Save Database State
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "github-actions[bot]@users.noreply.github.com"
+          git add tech_news.db || true
+          git commit -m "Update posted news cache [skip ci]" || echo "No changes to commit"
+          git push || true
